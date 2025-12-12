@@ -1,0 +1,430 @@
+version: '3.8'
+
+services:
+  # Peer 1 - Seeder
+  peer-1:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-1
+    hostname: kabagi-peer-1
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.10
+    volumes:
+      - ./data/peer1:/data
+      - ./shared/peer1:/shared
+      - ./downloads/peer1:/downloads
+    environment:
+      - PEER_ID=peer-1
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6881:6881"
+      - "5353:5353"
+
+  # Peer 2
+  peer-2:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-2
+    hostname: kabagi-peer-2
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.11
+    volumes:
+      - ./data/peer2:/data
+      - ./shared/peer2:/shared
+      - ./downloads/peer2:/downloads
+    environment:
+      - PEER_ID=peer-2
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6882:6881"
+
+  # Peer 3
+  peer-3:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-3
+    hostname: kabagi-peer-3
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.12
+    volumes:
+      - ./data/peer3:/data
+      - ./shared/peer3:/shared
+      - ./downloads/peer3:/downloads
+    environment:
+      - PEER_ID=peer-3
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6883:6881"
+
+  # Peer 4
+  peer-4:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-4
+    hostname: kabagi-peer-4
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.13
+    volumes:
+      - ./data/peer4:/data
+      - ./shared/peer4:/shared
+      - ./downloads/peer4:/downloads
+    environment:
+      - PEER_ID=peer-4
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6884:6881"
+
+  # Peer 5
+  peer-5:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-5
+    hostname: kabagi-peer-5
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.14
+    volumes:
+      - ./data/peer5:/data
+      - ./shared/peer5:/shared
+      - ./downloads/peer5:/downloads
+    environment:
+      - PEER_ID=peer-5
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6885:6881"
+
+  # Peer 6
+  peer-6:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-6
+    hostname: kabagi-peer-6
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.15
+    volumes:
+      - ./data/peer6:/data
+      - ./shared/peer6:/shared
+      - ./downloads/peer6:/downloads
+    environment:
+      - PEER_ID=peer-6
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6886:6881"
+
+  # Peer 7
+  peer-7:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-7
+    hostname: kabagi-peer-7
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.16
+    volumes:
+      - ./data/peer7:/data
+      - ./shared/peer7:/shared
+      - ./downloads/peer7:/downloads
+    environment:
+      - PEER_ID=peer-7
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6887:6881"
+
+  # Peer 8
+  peer-8:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-8
+    hostname: kabagi-peer-8
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.17
+    volumes:
+      - ./data/peer8:/data
+      - ./shared/peer8:/shared
+      - ./downloads/peer8:/downloads
+    environment:
+      - PEER_ID=peer-8
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6888:6881"
+
+  # Peer 9
+  peer-9:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-9
+    hostname: kabagi-peer-9
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.18
+    volumes:
+      - ./data/peer9:/data
+      - ./shared/peer9:/shared
+      - ./downloads/peer9:/downloads
+    environment:
+      - PEER_ID=peer-9
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6889:6881"
+
+  # Peer 10
+  peer-10:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-10
+    hostname: kabagi-peer-10
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.20
+    volumes:
+      - ./data/peer10:/data
+      - ./shared/peer10:/shared
+      - ./downloads/peer10:/downloads
+    environment:
+      - PEER_ID=peer-10
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6890:6881"
+
+  # Peer 11
+  peer-11:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-11
+    hostname: kabagi-peer-11
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.21
+    volumes:
+      - ./data/peer11:/data
+      - ./shared/peer11:/shared
+      - ./downloads/peer11:/downloads
+    environment:
+      - PEER_ID=peer-11
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6891:6881"
+
+  # Peer 12
+  peer-12:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-12
+    hostname: kabagi-peer-12
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.22
+    volumes:
+      - ./data/peer12:/data
+      - ./shared/peer12:/shared
+      - ./downloads/peer12:/downloads
+    environment:
+      - PEER_ID=peer-12
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6892:6881"
+
+  # Peer 13
+  peer-13:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-13
+    hostname: kabagi-peer-13
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.23
+    volumes:
+      - ./data/peer13:/data
+      - ./shared/peer13:/shared
+      - ./downloads/peer13:/downloads
+    environment:
+      - PEER_ID=peer-13
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6893:6881"
+
+  # Peer 14
+  peer-14:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-14
+    hostname: kabagi-peer-14
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.24
+    volumes:
+      - ./data/peer14:/data
+      - ./shared/peer14:/shared
+      - ./downloads/peer14:/downloads
+    environment:
+      - PEER_ID=peer-14
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6894:6881"
+
+  # Peer 15
+  peer-15:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-15
+    hostname: kabagi-peer-15
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.25
+    volumes:
+      - ./data/peer15:/data
+      - ./shared/peer15:/shared
+      - ./downloads/peer15:/downloads
+    environment:
+      - PEER_ID=peer-15
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6895:6881"
+
+  # Peer 16
+  peer-16:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-16
+    hostname: kabagi-peer-16
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.26
+    volumes:
+      - ./data/peer16:/data
+      - ./shared/peer16:/shared
+      - ./downloads/peer16:/downloads
+    environment:
+      - PEER_ID=peer-16
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6896:6881"
+
+  # Peer 17
+  peer-17:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-17
+    hostname: kabagi-peer-17
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.27
+    volumes:
+      - ./data/peer17:/data
+      - ./shared/peer17:/shared
+      - ./downloads/peer17:/downloads
+    environment:
+      - PEER_ID=peer-17
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6897:6881"
+
+  # Peer 18
+  peer-18:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-18
+    hostname: kabagi-peer-18
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.28
+    volumes:
+      - ./data/peer18:/data
+      - ./shared/peer18:/shared
+      - ./downloads/peer18:/downloads
+    environment:
+      - PEER_ID=peer-18
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6898:6881"
+
+  # Peer 19
+  peer-19:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-19
+    hostname: kabagi-peer-19
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.29
+    volumes:
+      - ./data/peer19:/data
+      - ./shared/peer19:/shared
+      - ./downloads/peer19:/downloads
+    environment:
+      - PEER_ID=peer-19
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6899:6881"
+
+  # Peer 20
+  peer-20:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kabagi-peer-20
+    hostname: kabagi-peer-20
+    networks:
+      kabagi-network:
+        ipv4_address: 172.20.0.30
+    volumes:
+      - ./data/peer20:/data
+      - ./shared/peer20:/shared
+      - ./downloads/peer20:/downloads
+    environment:
+      - PEER_ID=peer-20
+      - RUST_LOG=info
+    command: discover --duration 30
+    ports:
+      - "6900:6881"
+
+networks:
+  kabagi-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.0.0/16

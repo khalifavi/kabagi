@@ -1,0 +1,24 @@
+pub mod discovery;
+pub mod torrent;
+pub mod torrent_utils;
+pub mod peers;
+pub mod download;
+pub mod upload;
+pub mod transfer;
+pub mod wire;
+pub mod protocol;
+pub mod verify;
+pub mod dashboard;
+pub mod ui;
+
+pub use discovery::{DiscoveryService, DiscoveredPeer, PeerInfo};
+pub use torrent::{TorrentClient, TorrentMetadata, FileInfo};
+pub use torrent_utils::{TorrentStats, verify_torrent_files};
+pub use peers::{PeerManager, PeerMessage, PeerConnection};
+pub use download::{DownloadManager, PieceStatus, PieceInfo};
+pub use upload::{UploadManager, UploadStatus};
+pub use transfer::{TransferManager, TransferSession, PieceRequest, PieceData};
+pub use wire::{WireMessage, WireProtocol};
+pub use protocol::{DataTransfer, PeerDownloadSession, PieceDownloader};
+pub use verify::{Verifier, VerificationStatus, PieceVerification};
+pub use dashboard::{ProgressDisplay, DashboardState, KabagiApp};
