@@ -6,4 +6,4 @@ pub mod shell;
 pub mod theme;
 pub mod views;
 
-pub use shell::RootView;
+pub use shell::{RootView, Route};

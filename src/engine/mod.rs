@@ -85,6 +85,20 @@ pub struct DiscoveryState {
     pub interface: String,
     pub service: String,
     pub peers_online: usize,
+    pub last_scan: Option<std::time::Instant>,
+    pub error: Option<String>,
+}
+
+/// A peer advertised over mDNS.
+#[derive(Debug, Clone)]
+pub struct PeerSnapshot {
+    pub id: String,
+    pub name: String,
+    pub address: String,
+    pub port: u16,
+    pub share: Option<String>,
+    pub version: Option<String>,
+    pub online: bool,
 }
 
 #[derive(Debug, Clone)]
@@ -152,6 +166,7 @@ pub struct TransferTotals {
 pub struct EngineSnapshot {
     pub mode: EngineMode,
     pub discovery: DiscoveryState,
+    pub peers: Vec<PeerSnapshot>,
     pub transfers: Vec<TransferSnapshot>,
     pub totals: TransferTotals,
     /// Number of shares in the Library. Kept separate from active transfers.
@@ -170,7 +185,10 @@ impl EngineSnapshot {
                 interface: "—".to_string(),
                 service: "_kabagi._tcp".to_string(),
                 peers_online: 0,
+                last_scan: None,
+                error: None,
             },
+            peers: Vec::new(),
             transfers: Vec::new(),
             totals: TransferTotals::default(),
             library_count: 0,

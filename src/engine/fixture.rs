@@ -6,7 +6,7 @@
 
 use super::{
     Direction, DiscoveryState, Engine, EngineCommand, EngineMode, EngineSnapshot, PeerProgress,
-    PieceState, TransferId, TransferSnapshot, TransferStatus, totals_for,
+    PeerSnapshot, PieceState, TransferId, TransferSnapshot, TransferStatus, totals_for,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -95,6 +95,8 @@ impl FixtureState {
                 interface: "eth0 · 192.168.1.5".to_string(),
                 service: "_kabagi._tcp".to_string(),
                 peers_online: 4,
+                last_scan: Some(std::time::Instant::now()),
+                error: None,
             },
             tick: 0,
         }
@@ -109,6 +111,7 @@ impl FixtureState {
         let mut snapshot = EngineSnapshot {
             mode: EngineMode::Fixture,
             discovery: self.discovery.clone(),
+            peers: fixture_peers(),
             transfers,
             totals: totals_for(&[]),
             library_count: 3,
@@ -211,7 +214,7 @@ impl FixtureState {
                 }
             }
             EngineCommand::RefreshDiscovery => {
-                self.discovery.peers_online = self.discovery.peers_online.saturating_add(1);
+                self.discovery.last_scan = Some(std::time::Instant::now());
             }
         }
     }
@@ -267,6 +270,47 @@ fn advance_pieces(pieces: &mut Arc<[PieceState]>, limit: usize, start: usize) ->
         scanned += 1;
     }
     moved
+}
+
+fn fixture_peers() -> Vec<PeerSnapshot> {
+    vec![
+        PeerSnapshot {
+            id: "alif-laptop._kabagi._tcp.local.".to_string(),
+            name: "alif-laptop".to_string(),
+            address: "192.168.1.14".to_string(),
+            port: 6881,
+            share: Some("design-assets".to_string()),
+            version: Some("0.1".to_string()),
+            online: true,
+        },
+        PeerSnapshot {
+            id: "studio-imac._kabagi._tcp.local.".to_string(),
+            name: "studio-imac".to_string(),
+            address: "192.168.1.22".to_string(),
+            port: 6881,
+            share: Some("raw-footage".to_string()),
+            version: Some("0.1".to_string()),
+            online: true,
+        },
+        PeerSnapshot {
+            id: "raspi-nas._kabagi._tcp.local.".to_string(),
+            name: "raspi-nas".to_string(),
+            address: "192.168.1.40".to_string(),
+            port: 6881,
+            share: None,
+            version: Some("0.1".to_string()),
+            online: true,
+        },
+        PeerSnapshot {
+            id: "pixel-7._kabagi._tcp.local.".to_string(),
+            name: "pixel-7".to_string(),
+            address: "192.168.1.31".to_string(),
+            port: 6881,
+            share: Some("photos-2026".to_string()),
+            version: Some("0.1".to_string()),
+            online: true,
+        },
+    ]
 }
 
 fn peer(name: &str, address: &str, progress: f32, rate_down: u64, rate_up: u64) -> PeerProgress {

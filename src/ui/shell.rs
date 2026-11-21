@@ -47,6 +47,7 @@ pub struct RootView {
     pub(crate) snapshot: Arc<EngineSnapshot>,
     pub(crate) route: Route,
     pub(crate) selected_transfer: Option<TransferId>,
+    pub(crate) selected_peer: Option<String>,
     pub(crate) filter: TransferFilter,
     pub(crate) piece_grid: PieceGrid,
     pub(crate) piece_scroll: ScrollHandle,
@@ -55,10 +56,11 @@ pub struct RootView {
 }
 
 impl RootView {
-    pub fn new(cx: &mut Context<Self>, fixture: bool) -> Self {
+    pub fn new(cx: &mut Context<Self>, fixture: bool, route: Route) -> Self {
         let engine = engine::create(fixture);
         let snapshot = engine.snapshot();
         let selected_transfer = snapshot.transfers.first().map(|transfer| transfer.id);
+        let selected_peer = snapshot.peers.first().map(|peer| peer.id.clone());
 
         let mut receiver = engine.subscribe();
         cx.spawn(async move |this, cx| {
@@ -71,6 +73,13 @@ impl RootView {
                         .is_some();
                     if !still_selected {
                         this.selected_transfer = snapshot.transfers.first().map(|t| t.id);
+                    }
+                    let peer_still_present = this
+                        .selected_peer
+                        .as_deref()
+                        .is_some_and(|id| snapshot.peers.iter().any(|peer| peer.id == id));
+                    if !peer_still_present {
+                        this.selected_peer = snapshot.peers.first().map(|peer| peer.id.clone());
                     }
                     this.snapshot = snapshot;
                     cx.notify();
@@ -85,8 +94,9 @@ impl RootView {
         Self {
             engine,
             snapshot,
-            route: Route::Transfers,
+            route,
             selected_transfer,
+            selected_peer,
             filter: TransferFilter::Active,
             piece_grid: PieceGrid::new(10.0, 2.0),
             piece_scroll: ScrollHandle::new(),
@@ -97,6 +107,9 @@ impl RootView {
 
     fn on_nav_peers(&mut self, _: &NavPeers, _: &mut Window, cx: &mut Context<Self>) {
         self.route = Route::Peers;
+        if self.selected_peer.is_none() {
+            self.selected_peer = self.snapshot.peers.first().map(|peer| peer.id.clone());
+        }
         cx.notify();
     }
 
@@ -257,7 +270,7 @@ impl RootView {
                 Route::Peers,
                 "Peers",
                 IconName::Network,
-                Some(self.snapshot.discovery.peers_online),
+                Some(self.snapshot.peers.len()),
                 cx,
             ))
             .child(self.nav_item(
@@ -367,11 +380,7 @@ impl RootView {
     fn render_content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.route {
             Route::Transfers => self.render_transfers(window, cx),
-            Route::Peers => self.render_placeholder(
-                "Peers",
-                "Nearby Kabagi instances will appear here with their advertised shares. Discovery is read-only in this slice: the module exists, but publishing is still a stub in the core.",
-                cx,
-            ),
+            Route::Peers => self.render_peers(window, cx),
             Route::Library => self.render_placeholder(
                 "Library",
                 "Shares you create will live here, with piece maps, verification and seeding controls. The create-share flow lands after the transfer screen.",

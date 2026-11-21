@@ -6,11 +6,17 @@
 
 use gpui_kit::component::{Theme, ThemeMode};
 use gpui_kit::*;
-use kabagi::ui::RootView;
 use kabagi::ui::actions::*;
+use kabagi::ui::{RootView, Route};
 
 fn main() {
-    let fixture = std::env::args().any(|arg| arg == "--fixture");
+    let args: Vec<String> = std::env::args().collect();
+    let fixture = args.iter().any(|arg| arg == "--fixture");
+    let start_route = if args.iter().any(|arg| arg == "--peers") {
+        Route::Peers
+    } else {
+        Route::Transfers
+    };
 
     let app = gpui_kit::application().with_assets(gpui_kit::assets::Assets);
 
@@ -40,7 +46,7 @@ fn main() {
         options.window_decorations = Some(WindowDecorations::Server);
 
         gpui_kit::open_window(options, cx, move |_, cx| {
-            cx.new(|cx| RootView::new(cx, fixture))
+            cx.new(|cx| RootView::new(cx, fixture, start_route))
         })
         .expect("failed to open the Kabagi window");
     });

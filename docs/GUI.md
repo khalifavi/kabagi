@@ -21,6 +21,9 @@ cargo run --features gui --bin kabagi-gui
 
 # Deterministic development data for the Transfers screen.
 cargo run --features gui --bin kabagi-gui -- --fixture
+
+# Start on the Peers screen (also useful for screenshots).
+cargo run --features gui --bin kabagi-gui -- --peers
 ```
 
 The default build stays lean:
@@ -67,6 +70,17 @@ cargo build --features gui --bin kabagi-gui
 ```
 
 ![Transfers screen in fixture mode](screenshots/transfers-fixture.png)
+
+![Peers screen in fixture mode](screenshots/peers-fixture.png)
+
+### Peers
+
+- Live mDNS discovery through `DiscoverySession`: publishes `_kabagi._tcp` and
+  browses for other instances continuously
+- Online/sharing/network/service summary cards
+- Peer rows with online state, address, advertised share and version
+- Read-only peer inspector with an explicit note about the transfer slice
+- Empty and discovery-error states, plus `Rescan`
 
 ### Transfers
 
@@ -128,7 +142,7 @@ macOS will use `Cmd` when the keymap is split per platform.
 
 ## Current limitations
 
-- Peers, Library and Settings are honest placeholders for the next slices.
+- Library and Settings are honest placeholders for the next slices.
 - Live transfer progress requires the core wire/transfer implementation; three
   `wire.rs` tests were failing before this slice and are now fixed.
 - The window uses native OS decorations for now. Custom window chrome is
@@ -138,7 +152,6 @@ macOS will use `Cmd` when the keymap is split per platform.
 
 ## Next slices
 
-1. Peers: wire real mDNS discovery into `LiveEngine` and the Peers table.
-2. Library: create-share flow, hashing progress, torrent detail, verification.
-3. Settings: persistence, port validation, bandwidth limits.
-4. Polish: light theme, command palette, accessibility pass, packaging.
+1. Library: create-share flow, hashing progress, torrent detail, verification.
+2. Settings: persistence, port validation, bandwidth limits.
+3. Polish: light theme, command palette, accessibility pass, packaging.
