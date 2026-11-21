@@ -22,15 +22,56 @@ impl RootView {
         viewport_height: f32,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        self.render_piece_map_data(
+            Arc::clone(&transfer.pieces),
+            transfer.piece_length,
+            transfer.total_bytes,
+            transfer.completed_bytes,
+            0x1000_0000 + transfer.id,
+            width,
+            viewport_height,
+            cx,
+        )
+    }
+
+    /// Draw a piece map for any owner: a transfer or a local share.
+    pub(crate) fn render_piece_map_data(
+        &self,
+        pieces: Arc<[PieceState]>,
+        piece_length: u32,
+        total_bytes: u64,
+        completed_bytes: u64,
+        key: u64,
+        width: f32,
+        viewport_height: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        if self.piece_map_key.get() != key {
+            self.piece_scroll.scroll_to_item(0);
+            self.piece_map_key.set(key);
+        }
         let theme_ref = cx.theme();
         let muted = theme_ref.muted_foreground;
         let border = theme_ref.border;
-        let count = transfer.piece_count();
+        let count = pieces.len();
+        self.piece_count.set(count);
+        let have_count = pieces
+            .iter()
+            .filter(|piece| **piece == PieceState::Have)
+            .count();
+        let percent = if total_bytes > 0 {
+            (completed_bytes as f64 / total_bytes as f64).clamp(0.0, 1.0) as f32
+        } else if count > 0 {
+            have_count as f32 / count as f32
+        } else {
+            0.0
+        };
         let grid = self.piece_grid;
         let total_height = grid.total_height(count, width);
+        // Small shares should not reserve a mostly empty viewport.
+        let viewport_height = viewport_height.min(total_height.max(40.0));
         let scroll = self.piece_scroll.clone();
         let bounds_cell = self.piece_bounds.clone();
-        let pieces = Arc::clone(&transfer.pieces);
         let hovered = self.hovered_piece;
         let hover_state = hovered.and_then(|index| pieces.get(index).copied());
         let scroll_handle = scroll.clone();
@@ -83,11 +124,7 @@ impl RootView {
                     count
                 )
             }
-            _ => format!(
-                "{:.1}% complete · {} pieces",
-                transfer.percent() * 100.0,
-                count
-            ),
+            _ => format!("{:.1}% complete · {} pieces", percent * 100.0, count),
         };
 
         v_flex()
@@ -107,11 +144,12 @@ impl RootView {
                             .text_color(muted)
                             .child(format!("PIECE MAP · {count} pieces")),
                     )
-                    .child(div().text_xs().text_color(muted).child(format!(
-                        "{} / {} have",
-                        transfer.have_count(),
-                        count
-                    ))),
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(muted)
+                            .child(format!("{have_count} / {count} have")),
+                    ),
             )
             .child(
                 div()
@@ -142,10 +180,7 @@ impl RootView {
                     .text_xs()
                     .text_color(muted)
                     .child(hover_text)
-                    .child(format!(
-                        "piece size {}",
-                        format_bytes(transfer.piece_length as u64)
-                    )),
+                    .child(format!("piece size {}", format_bytes(piece_length as u64))),
             )
             .into_any_element()
     }
@@ -156,11 +191,7 @@ impl RootView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let count = self
-            .snapshot
-            .selected(self.selected_transfer)
-            .map(|transfer| transfer.piece_count())
-            .unwrap_or(0);
+        let count = self.piece_count.get();
         if count == 0 {
             return;
         }

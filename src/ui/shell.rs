@@ -48,19 +48,31 @@ pub struct RootView {
     pub(crate) route: Route,
     pub(crate) selected_transfer: Option<TransferId>,
     pub(crate) selected_peer: Option<String>,
+    pub(crate) selected_share: Option<u64>,
     pub(crate) filter: TransferFilter,
     pub(crate) piece_grid: PieceGrid,
     pub(crate) piece_scroll: ScrollHandle,
     pub(crate) piece_bounds: Rc<Cell<Bounds<Pixels>>>,
+    pub(crate) piece_count: Rc<Cell<usize>>,
+    pub(crate) piece_map_key: Rc<Cell<u64>>,
     pub(crate) hovered_piece: Option<usize>,
 }
 
 impl RootView {
-    pub fn new(cx: &mut Context<Self>, fixture: bool, route: Route) -> Self {
+    pub fn new(
+        cx: &mut Context<Self>,
+        fixture: bool,
+        route: Route,
+        initial_share: Option<std::path::PathBuf>,
+    ) -> Self {
         let engine = engine::create(fixture);
+        if let Some(path) = initial_share {
+            engine.dispatch(EngineCommand::CreateShare(path));
+        }
         let snapshot = engine.snapshot();
         let selected_transfer = snapshot.transfers.first().map(|transfer| transfer.id);
         let selected_peer = snapshot.peers.first().map(|peer| peer.id.clone());
+        let selected_share = snapshot.shares.first().map(|share| share.id);
 
         let mut receiver = engine.subscribe();
         cx.spawn(async move |this, cx| {
@@ -81,6 +93,12 @@ impl RootView {
                     if !peer_still_present {
                         this.selected_peer = snapshot.peers.first().map(|peer| peer.id.clone());
                     }
+                    let share_still_present = this
+                        .selected_share
+                        .is_some_and(|id| snapshot.shares.iter().any(|share| share.id == id));
+                    if !share_still_present {
+                        this.selected_share = snapshot.shares.first().map(|share| share.id);
+                    }
                     this.snapshot = snapshot;
                     cx.notify();
                 });
@@ -97,10 +115,13 @@ impl RootView {
             route,
             selected_transfer,
             selected_peer,
+            selected_share,
             filter: TransferFilter::Active,
             piece_grid: PieceGrid::new(10.0, 2.0),
             piece_scroll: ScrollHandle::new(),
             piece_bounds: Rc::new(Cell::new(Bounds::default())),
+            piece_count: Rc::new(Cell::new(0)),
+            piece_map_key: Rc::new(Cell::new(u64::MAX)),
             hovered_piece: None,
         }
     }
@@ -115,6 +136,9 @@ impl RootView {
 
     fn on_nav_library(&mut self, _: &NavLibrary, _: &mut Window, cx: &mut Context<Self>) {
         self.route = Route::Library;
+        if self.selected_share.is_none() {
+            self.selected_share = self.snapshot.shares.first().map(|share| share.id);
+        }
         cx.notify();
     }
 
@@ -277,7 +301,7 @@ impl RootView {
                 Route::Library,
                 "Library",
                 IconName::Folder,
-                Some(self.snapshot.library_count),
+                Some(self.snapshot.shares.len()),
                 cx,
             ))
             .child(self.nav_item(
@@ -381,11 +405,7 @@ impl RootView {
         match self.route {
             Route::Transfers => self.render_transfers(window, cx),
             Route::Peers => self.render_peers(window, cx),
-            Route::Library => self.render_placeholder(
-                "Library",
-                "Shares you create will live here, with piece maps, verification and seeding controls. The create-share flow lands after the transfer screen.",
-                cx,
-            ),
+            Route::Library => self.render_library(window, cx),
             Route::Settings => self.render_placeholder(
                 "Settings",
                 "Listen port, interface, discovery and bandwidth limits will be configured here. Values will persist in the platform config directory.",

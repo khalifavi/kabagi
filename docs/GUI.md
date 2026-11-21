@@ -24,6 +24,9 @@ cargo run --features gui --bin kabagi-gui -- --fixture
 
 # Start on the Peers screen (also useful for screenshots).
 cargo run --features gui --bin kabagi-gui -- --peers
+
+# Start on the Library screen and create a share from a folder.
+cargo run --features gui --bin kabagi-gui -- --library --share ~/Pictures
 ```
 
 The default build stays lean:
@@ -81,6 +84,21 @@ cargo build --features gui --bin kabagi-gui
 - Peer rows with online state, address, advertised share and version
 - Read-only peer inspector with an explicit note about the transfer slice
 - Empty and discovery-error states, plus `Rescan`
+
+![Library screen in fixture mode](screenshots/library-fixture.png)
+
+### Library
+
+- Drop a file or folder on the drop zone to create a torrent
+- Hashing runs on a worker thread; the share appears immediately with a
+  `Hashing` status and becomes `Ready` when metadata is complete
+- Real piece hashing verification via `verify_torrent_hashes`; a changed source
+  file turns the share `Invalid` with the failing path and reason
+- Piece map, file/folder counts and metadata summary
+- Remove a share from the list
+- Piece serving is explicitly labelled as not implemented yet
+
+![Library with a live share](screenshots/library-live-share.png)
 
 ### Transfers
 
@@ -142,7 +160,9 @@ macOS will use `Cmd` when the keymap is split per platform.
 
 ## Current limitations
 
-- Library and Settings are honest placeholders for the next slices.
+- Settings is the only remaining placeholder screen.
+- Library can create and verify torrent metadata, but it cannot serve pieces to
+  other peers yet.
 - Live transfer progress requires the core wire/transfer implementation; three
   `wire.rs` tests were failing before this slice and are now fixed.
 - The window uses native OS decorations for now. Custom window chrome is
@@ -152,6 +172,6 @@ macOS will use `Cmd` when the keymap is split per platform.
 
 ## Next slices
 
-1. Library: create-share flow, hashing progress, torrent detail, verification.
-2. Settings: persistence, port validation, bandwidth limits.
+1. Settings: persistence, port validation, bandwidth limits.
+2. Transfer core: BitTorrent handshake, piece serving and download wiring.
 3. Polish: light theme, command palette, accessibility pass, packaging.

@@ -258,21 +258,20 @@ The CLI automatically formats file sizes:
 - Single window with sidebar: Peers, Library, Transfers, Settings
 - Transfers screen with a custom `canvas` piece map, visible-row painting and hover inspection
 - Keyboard navigation (`Ctrl+1..4`, `Space`)
-- Peers uses live mDNS discovery; Library and Settings are the next slices
+- Peers uses live mDNS discovery and Library creates/verifies torrent metadata; Settings is next
 
 ## Next Steps
 
-1. **Library**: Create-share flow, hashing progress, torrent detail and verification
-2. **Settings**: Persistence, port validation, bandwidth limits
-3. **Peer Communication**: Implement the BitTorrent peer protocol
-4. **Actual Data Transfer**: Transfer pieces between peers and feed real progress to the UI
-5. **NAT Traversal**: UPnP/PMP for network traversal
-6. **Advanced Features**:
+1. **Settings**: Persistence, port validation, bandwidth limits
+2. **Peer Communication**: Implement the BitTorrent peer protocol
+3. **Actual Data Transfer**: Transfer pieces between peers and feed real progress to the UI
+4. **NAT Traversal**: UPnP/PMP for network traversal
+5. **Advanced Features**:
    - Magnet link support
    - Resume partial downloads
    - Bandwidth throttling
    - Selective file downloading
-7. **GUI Polish**: Light theme, command palette, accessibility, packaging
+6. **GUI Polish**: Light theme, command palette, accessibility, packaging
 
 ## License
 

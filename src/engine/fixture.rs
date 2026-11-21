@@ -6,7 +6,8 @@
 
 use super::{
     Direction, DiscoveryState, Engine, EngineCommand, EngineMode, EngineSnapshot, PeerProgress,
-    PeerSnapshot, PieceState, TransferId, TransferSnapshot, TransferStatus, totals_for,
+    PeerSnapshot, PieceState, ShareSnapshot, ShareStatus, TransferId, TransferSnapshot,
+    TransferStatus, totals_for,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -26,6 +27,8 @@ struct FixtureEntry {
 
 struct FixtureState {
     entries: Vec<FixtureEntry>,
+    shares: Vec<ShareSnapshot>,
+    next_share_id: u64,
     discovery: DiscoveryState,
     tick: u64,
 }
@@ -89,6 +92,8 @@ impl FixtureState {
 
         Self {
             entries,
+            shares: fixture_shares(),
+            next_share_id: 4,
             discovery: DiscoveryState {
                 discovering: true,
                 peer_id: "KABAGI-7F3A".to_string(),
@@ -114,7 +119,7 @@ impl FixtureState {
             peers: fixture_peers(),
             transfers,
             totals: totals_for(&[]),
-            library_count: 3,
+            shares: self.shares.clone(),
             notice: Some("Fixture data — not a live transfer.".to_string()),
         };
         snapshot.recompute_totals();
@@ -216,6 +221,37 @@ impl FixtureState {
             EngineCommand::RefreshDiscovery => {
                 self.discovery.last_scan = Some(std::time::Instant::now());
             }
+            EngineCommand::CreateShare(path) => {
+                let id = self.next_share_id;
+                self.next_share_id += 1;
+                let name = path
+                    .file_name()
+                    .map(|name| name.to_string_lossy().to_string())
+                    .unwrap_or_else(|| "share".to_string());
+                self.shares.push(ShareSnapshot {
+                    id,
+                    name,
+                    path: path.to_string_lossy().to_string(),
+                    total_bytes: 16 * 1024 * 1024,
+                    piece_length: 262_144,
+                    pieces: vec![PieceState::Have; 64].into(),
+                    file_count: 65,
+                    folder_count: 1,
+                    status: ShareStatus::Ready,
+                    notice: Some("Added in fixture mode.".to_string()),
+                    error: None,
+                });
+            }
+            EngineCommand::RemoveShare(id) => {
+                self.shares.retain(|share| share.id != id);
+            }
+            EngineCommand::VerifyShare(id) => {
+                if let Some(share) = self.shares.iter_mut().find(|share| share.id == id) {
+                    share.status = ShareStatus::Ready;
+                    share.notice = Some("All pieces verified (fixture).".to_string());
+                    share.error = None;
+                }
+            }
         }
     }
 
@@ -270,6 +306,62 @@ fn advance_pieces(pieces: &mut Arc<[PieceState]>, limit: usize, start: usize) ->
         scanned += 1;
     }
     moved
+}
+
+fn fixture_shares() -> Vec<ShareSnapshot> {
+    vec![
+        make_share(
+            1,
+            "design-assets",
+            "/home/alif/Design/assets",
+            147,
+            8_388_608,
+            147,
+            8,
+        ),
+        make_share(
+            2,
+            "raw-footage",
+            "/home/alif/Video/raw-footage",
+            16_384,
+            524_288,
+            1_284,
+            12,
+        ),
+        make_share(
+            3,
+            "photos-2026",
+            "/home/alif/Pictures/2026",
+            2_560,
+            262_144,
+            2_560,
+            1,
+        ),
+    ]
+}
+
+fn make_share(
+    id: u64,
+    name: &str,
+    path: &str,
+    piece_count: usize,
+    piece_length: u32,
+    file_count: usize,
+    folder_count: usize,
+) -> ShareSnapshot {
+    ShareSnapshot {
+        id,
+        name: name.to_string(),
+        path: path.to_string(),
+        total_bytes: piece_count as u64 * piece_length as u64,
+        piece_length,
+        pieces: vec![PieceState::Have; piece_count].into(),
+        file_count,
+        folder_count,
+        status: ShareStatus::Ready,
+        notice: None,
+        error: None,
+    }
 }
 
 fn fixture_peers() -> Vec<PeerSnapshot> {
@@ -543,6 +635,28 @@ mod tests {
             resumed.selected(Some(id)).unwrap().status,
             TransferStatus::Active
         );
+    }
+
+    #[test]
+    fn share_commands_update_the_library() {
+        let engine = FixtureEngine::new();
+        assert_eq!(engine.snapshot().shares.len(), 3);
+
+        engine.dispatch(EngineCommand::CreateShare(std::path::PathBuf::from(
+            "/tmp/kabagi-fixture-share",
+        )));
+        let snapshot = engine.snapshot();
+        assert_eq!(snapshot.shares.len(), 4);
+        let id = snapshot.shares.last().unwrap().id;
+
+        engine.dispatch(EngineCommand::VerifyShare(id));
+        let verified = engine.snapshot();
+        let share = verified.shares.iter().find(|share| share.id == id).unwrap();
+        assert_eq!(share.status, ShareStatus::Ready);
+        assert!(share.notice.is_some());
+
+        engine.dispatch(EngineCommand::RemoveShare(id));
+        assert_eq!(engine.snapshot().shares.len(), 3);
     }
 
     #[test]

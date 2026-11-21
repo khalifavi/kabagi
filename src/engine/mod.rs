@@ -4,6 +4,7 @@
 //! immutable [`EngineSnapshot`] and sends [`EngineCommand`]s back. This keeps
 //! rendering cheap and makes the UI testable with a deterministic fixture.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
@@ -162,6 +163,63 @@ pub struct TransferTotals {
     pub peers: usize,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ShareStatus {
+    Hashing,
+    Ready,
+    Verifying,
+    Invalid,
+    Failed,
+}
+
+impl ShareStatus {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Hashing => "Hashing",
+            Self::Ready => "Ready",
+            Self::Verifying => "Verifying",
+            Self::Invalid => "Invalid",
+            Self::Failed => "Failed",
+        }
+    }
+}
+
+/// A torrent prepared from a local folder or file.
+#[derive(Debug, Clone)]
+pub struct ShareSnapshot {
+    pub id: u64,
+    pub name: String,
+    pub path: String,
+    pub total_bytes: u64,
+    pub piece_length: u32,
+    pub pieces: Arc<[PieceState]>,
+    pub file_count: usize,
+    pub folder_count: usize,
+    pub status: ShareStatus,
+    pub notice: Option<String>,
+    pub error: Option<String>,
+}
+
+impl ShareSnapshot {
+    pub fn piece_count(&self) -> usize {
+        self.pieces.len()
+    }
+
+    pub fn have_count(&self) -> usize {
+        self.pieces
+            .iter()
+            .filter(|piece| **piece == PieceState::Have)
+            .count()
+    }
+
+    pub fn percent(&self) -> f32 {
+        if self.total_bytes == 0 {
+            return 0.0;
+        }
+        (self.have_count() as f32 / self.piece_count().max(1) as f32).clamp(0.0, 1.0)
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct EngineSnapshot {
     pub mode: EngineMode,
@@ -169,8 +227,7 @@ pub struct EngineSnapshot {
     pub peers: Vec<PeerSnapshot>,
     pub transfers: Vec<TransferSnapshot>,
     pub totals: TransferTotals,
-    /// Number of shares in the Library. Kept separate from active transfers.
-    pub library_count: usize,
+    pub shares: Vec<ShareSnapshot>,
     /// Human-readable limitation shown as a banner. Never used to fake data.
     pub notice: Option<String>,
 }
@@ -191,7 +248,7 @@ impl EngineSnapshot {
             peers: Vec::new(),
             transfers: Vec::new(),
             totals: TransferTotals::default(),
-            library_count: 0,
+            shares: Vec::new(),
             notice: None,
         }
     }
@@ -229,6 +286,9 @@ pub enum EngineCommand {
     ResumeAll,
     Verify(TransferId),
     RefreshDiscovery,
+    CreateShare(PathBuf),
+    RemoveShare(u64),
+    VerifyShare(u64),
 }
 
 /// Snapshot-based interface consumed by the UI.

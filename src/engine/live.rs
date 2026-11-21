@@ -1,27 +1,51 @@
 //! Live engine adapter.
 //!
-//! Discovery is real: this publishes a `_kabagi._tcp` service and browses for
-//! other instances. The transfer layer is still a stub, so transfer commands
-//! are rejected and the Transfers screen says so explicitly.
+//! Discovery and torrent creation are real. The transfer layer is still a stub,
+//! so transfer commands are rejected and the Transfers screen says so
+//! explicitly.
 
-use std::collections::HashMap;
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
 use tokio::sync::watch;
 
-use super::{DiscoveryState, Engine, EngineCommand, EngineMode, EngineSnapshot, PeerSnapshot};
+use super::{
+    DiscoveryState, Engine, EngineCommand, EngineMode, EngineSnapshot, PeerSnapshot, PieceState,
+    ShareSnapshot, ShareStatus,
+};
 use crate::discovery::{DiscoverySession, SERVICE_TYPE, local_ipv4};
+use crate::torrent::{TorrentClient, TorrentMetadata};
+use crate::torrent_utils::verify_torrent_hashes;
 
 const DISCOVERY_RETRY: Duration = Duration::from_secs(5);
 const DISCOVERY_POLL: Duration = Duration::from_millis(500);
+const DEFAULT_PIECE_LENGTH: u32 = 262_144;
+
+struct LiveShare {
+    snapshot: ShareSnapshot,
+    metadata: Option<TorrentMetadata>,
+    path: PathBuf,
+}
+
+struct LiveState {
+    discovering: bool,
+    discovery_error: Option<String>,
+    peers: Vec<PeerSnapshot>,
+    last_scan: Option<Instant>,
+    shares: Vec<LiveShare>,
+    next_share_id: u64,
+}
 
 pub struct LiveEngine {
     sender: watch::Sender<Arc<EngineSnapshot>>,
     /// Kept alive so `send` never sees a closed channel.
     _receiver: watch::Receiver<Arc<EngineSnapshot>>,
+    state: Arc<Mutex<LiveState>>,
+    peer_id: String,
     stop: Arc<AtomicBool>,
 }
 
@@ -46,21 +70,26 @@ impl LiveEngine {
         let host = if host.is_empty() { "kabagi" } else { &host };
         let instance = format!("{host}-{suffix}");
 
-        let mut initial = EngineSnapshot::empty(EngineMode::Live);
-        initial.discovery.peer_id = peer_id.clone();
-        initial.discovery.interface = local_ipv4()
-            .map(|address| address.to_string())
-            .unwrap_or_else(|| "—".to_string());
-        initial.notice = Some(
-            "The transfer engine is not implemented yet. Run with --fixture to preview the UI."
-                .to_string(),
-        );
+        let state = Arc::new(Mutex::new(LiveState {
+            discovering: false,
+            discovery_error: None,
+            peers: Vec::new(),
+            last_scan: None,
+            shares: Vec::new(),
+            next_share_id: 1,
+        }));
 
+        let initial = {
+            let state = state.lock().expect("live state poisoned");
+            build_snapshot(&state, &peer_id)
+        };
         let (sender, receiver) = watch::channel(Arc::new(initial));
         let stop = Arc::new(AtomicBool::new(false));
+
+        let thread_state = Arc::clone(&state);
         let thread_sender = sender.clone();
         let thread_stop = Arc::clone(&stop);
-
+        let thread_peer_id = peer_id.clone();
         thread::Builder::new()
             .name("kabagi-discovery".to_string())
             .spawn(move || {
@@ -79,35 +108,54 @@ impl LiveEngine {
                     if should_retry {
                         last_attempt = Some(Instant::now());
                         let mut properties = HashMap::new();
-                        properties.insert("peer_id".to_string(), peer_id.clone());
+                        properties.insert("peer_id".to_string(), thread_peer_id.clone());
                         properties.insert("version".to_string(), "0.1".to_string());
                         properties.insert("service".to_string(), "kabagi".to_string());
                         match DiscoverySession::start(&instance, 6881, properties) {
                             Ok(started) => {
                                 tracing::info!("mDNS discovery started for {}", instance);
                                 session = Some(started);
+                                let mut state = thread_state.lock().expect("live state poisoned");
+                                state.discovering = true;
+                                state.discovery_error = None;
+                                state.last_scan = Some(Instant::now());
+                                drop(state);
+                                publish(&thread_sender, &thread_state, &thread_peer_id);
                             }
                             Err(error) => {
                                 tracing::warn!("mDNS discovery failed: {error}");
-                                let snapshot =
-                                    live_snapshot(&peer_id, Vec::new(), Some(error.to_string()));
-                                let _ = thread_sender.send(Arc::new(snapshot));
+                                let mut state = thread_state.lock().expect("live state poisoned");
+                                state.discovering = false;
+                                state.discovery_error = Some(error.to_string());
+                                drop(state);
+                                publish(&thread_sender, &thread_state, &thread_peer_id);
                             }
                         }
                     }
 
-                    let (peers, error) = match session.as_mut() {
-                        Some(session) => (session.poll(DISCOVERY_POLL), None),
-                        None => (
-                            Vec::new(),
-                            Some("mDNS discovery is unavailable".to_string()),
-                        ),
-                    };
+                    if let Some(session) = session.as_mut() {
+                        let peers = session
+                            .poll(DISCOVERY_POLL)
+                            .into_iter()
+                            .map(|peer| PeerSnapshot {
+                                id: peer.fullname.clone(),
+                                name: peer.name.clone(),
+                                address: peer.address.to_string(),
+                                port: peer.port,
+                                share: peer.get_property("torrent_name"),
+                                version: peer.get_property("version"),
+                                online: peer.is_online(),
+                            })
+                            .collect::<Vec<_>>();
 
-                    let snapshot = live_snapshot(&peer_id, peers, error);
-                    let _ = thread_sender.send(Arc::new(snapshot));
-
-                    if session.is_none() {
+                        let mut state = thread_state.lock().expect("live state poisoned");
+                        state.peers = peers;
+                        state.discovering = true;
+                        state.discovery_error = None;
+                        state.last_scan = Some(Instant::now());
+                        drop(state);
+                        publish(&thread_sender, &thread_state, &thread_peer_id);
+                    } else {
                         thread::sleep(Duration::from_millis(250));
                     }
                 }
@@ -117,6 +165,8 @@ impl LiveEngine {
         Self {
             sender,
             _receiver: receiver,
+            state,
+            peer_id,
             stop,
         }
     }
@@ -145,6 +195,14 @@ impl Engine for LiveEngine {
 
     fn dispatch(&self, command: EngineCommand) {
         match command {
+            EngineCommand::CreateShare(path) => self.create_share(path),
+            EngineCommand::RemoveShare(id) => {
+                let mut state = self.state.lock().expect("live state poisoned");
+                state.shares.retain(|share| share.snapshot.id != id);
+                drop(state);
+                publish(&self.sender, &self.state, &self.peer_id);
+            }
+            EngineCommand::VerifyShare(id) => self.verify_share(id),
             EngineCommand::RefreshDiscovery => {
                 // Browsing is continuous; the next poll refreshes `last_scan`.
                 tracing::info!("discovery refresh requested");
@@ -159,37 +217,194 @@ impl Engine for LiveEngine {
     }
 }
 
-fn live_snapshot(
-    peer_id: &str,
-    peers: Vec<crate::discovery::DiscoveredPeer>,
-    error: Option<String>,
-) -> EngineSnapshot {
-    let peers: Vec<PeerSnapshot> = peers
-        .iter()
-        .map(|peer| PeerSnapshot {
-            id: peer.fullname.clone(),
-            name: peer.name.clone(),
-            address: peer.address.to_string(),
-            port: peer.port,
-            share: peer.get_property("torrent_name"),
-            version: peer.get_property("version"),
-            online: peer.is_online(),
-        })
-        .collect();
+impl LiveEngine {
+    fn create_share(&self, path: PathBuf) {
+        let (id, path) = {
+            let mut state = self.state.lock().expect("live state poisoned");
+            let id = state.next_share_id;
+            state.next_share_id += 1;
+            let name = path
+                .file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_else(|| "share".to_string());
+            let path = std::fs::canonicalize(&path).unwrap_or(path);
+            state.shares.push(LiveShare {
+                snapshot: ShareSnapshot {
+                    id,
+                    name,
+                    path: path.to_string_lossy().to_string(),
+                    total_bytes: 0,
+                    piece_length: DEFAULT_PIECE_LENGTH,
+                    pieces: Arc::from(Vec::new()),
+                    file_count: 0,
+                    folder_count: 0,
+                    status: ShareStatus::Hashing,
+                    notice: Some("Hashing files…".to_string()),
+                    error: None,
+                },
+                metadata: None,
+                path: path.clone(),
+            });
+            drop(state);
+            publish(&self.sender, &self.state, &self.peer_id);
+            (id, path)
+        };
 
+        let state = Arc::clone(&self.state);
+        let sender = self.sender.clone();
+        let peer_id = self.peer_id.clone();
+        thread::Builder::new()
+            .name("kabagi-hash".to_string())
+            .spawn(move || {
+                let result = create_metadata(&path);
+                let mut guard = state.lock().expect("live state poisoned");
+                if let Some(share) = guard
+                    .shares
+                    .iter_mut()
+                    .find(|share| share.snapshot.id == id)
+                {
+                    match result {
+                        Ok(metadata) => {
+                            let folders: HashSet<_> = metadata
+                                .files
+                                .iter()
+                                .filter_map(|file| file.path.parent())
+                                .filter(|parent| !parent.as_os_str().is_empty())
+                                .collect();
+                            share.snapshot.total_bytes = metadata.size;
+                            share.snapshot.piece_length = metadata.piece_length;
+                            share.snapshot.pieces =
+                                vec![PieceState::Have; metadata.pieces.len()].into();
+                            share.snapshot.file_count = metadata.files.len();
+                            share.snapshot.folder_count = folders.len();
+                            share.snapshot.status = ShareStatus::Ready;
+                            share.snapshot.notice = Some(
+                                "Metadata ready. Piece serving is not implemented yet.".to_string(),
+                            );
+                            share.snapshot.error = None;
+                            share.metadata = Some(metadata);
+                        }
+                        Err(error) => {
+                            share.snapshot.status = ShareStatus::Failed;
+                            share.snapshot.notice = None;
+                            share.snapshot.error = Some(error);
+                        }
+                    }
+                }
+                drop(guard);
+                publish(&sender, &state, &peer_id);
+            })
+            .ok();
+    }
+
+    fn verify_share(&self, id: u64) {
+        let job = {
+            let mut state = self.state.lock().expect("live state poisoned");
+            let Some(share) = state
+                .shares
+                .iter_mut()
+                .find(|share| share.snapshot.id == id)
+            else {
+                return;
+            };
+            if matches!(
+                share.snapshot.status,
+                ShareStatus::Hashing | ShareStatus::Verifying
+            ) {
+                return;
+            }
+            let Some(metadata) = share.metadata.clone() else {
+                share.snapshot.status = ShareStatus::Failed;
+                share.snapshot.error = Some("No torrent metadata is available".to_string());
+                drop(state);
+                publish(&self.sender, &self.state, &self.peer_id);
+                return;
+            };
+            share.snapshot.status = ShareStatus::Verifying;
+            share.snapshot.notice = None;
+            share.snapshot.error = None;
+            let path = share.path.clone();
+            drop(state);
+            publish(&self.sender, &self.state, &self.peer_id);
+            (metadata, path)
+        };
+
+        let (metadata, path) = job;
+        let state = Arc::clone(&self.state);
+        let sender = self.sender.clone();
+        let peer_id = self.peer_id.clone();
+        thread::Builder::new()
+            .name("kabagi-verify".to_string())
+            .spawn(move || {
+                let result = verify_torrent_hashes(&metadata, &path);
+                let mut guard = state.lock().expect("live state poisoned");
+                if let Some(share) = guard
+                    .shares
+                    .iter_mut()
+                    .find(|share| share.snapshot.id == id)
+                {
+                    match result {
+                        Ok(()) => {
+                            share.snapshot.status = ShareStatus::Ready;
+                            share.snapshot.notice = Some("All pieces verified.".to_string());
+                            share.snapshot.error = None;
+                        }
+                        Err(error) => {
+                            share.snapshot.status = ShareStatus::Invalid;
+                            share.snapshot.notice = None;
+                            share.snapshot.error = Some(error);
+                        }
+                    }
+                }
+                drop(guard);
+                publish(&sender, &state, &peer_id);
+            })
+            .ok();
+    }
+}
+
+fn create_metadata(path: &Path) -> Result<TorrentMetadata, String> {
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .map_err(|error| format!("cannot start hashing runtime: {error}"))?;
+    let client = TorrentClient::new(6881);
+    runtime
+        .block_on(client.create_torrent(path, DEFAULT_PIECE_LENGTH))
+        .map_err(|error| error.to_string())
+}
+
+fn publish(
+    sender: &watch::Sender<Arc<EngineSnapshot>>,
+    state: &Arc<Mutex<LiveState>>,
+    peer_id: &str,
+) {
+    let snapshot = {
+        let state = state.lock().expect("live state poisoned");
+        build_snapshot(&state, peer_id)
+    };
+    let _ = sender.send(Arc::new(snapshot));
+}
+
+fn build_snapshot(state: &LiveState, peer_id: &str) -> EngineSnapshot {
     let mut snapshot = EngineSnapshot::empty(EngineMode::Live);
     snapshot.discovery = DiscoveryState {
-        discovering: error.is_none(),
+        discovering: state.discovering,
         peer_id: peer_id.to_string(),
         interface: local_ipv4()
             .map(|address| address.to_string())
             .unwrap_or_else(|| "—".to_string()),
         service: SERVICE_TYPE.to_string(),
-        peers_online: peers.len(),
-        last_scan: Some(Instant::now()),
-        error,
+        peers_online: state.peers.len(),
+        last_scan: state.last_scan,
+        error: state.discovery_error.clone(),
     };
-    snapshot.peers = peers;
+    snapshot.peers = state.peers.clone();
+    snapshot.shares = state
+        .shares
+        .iter()
+        .map(|share| share.snapshot.clone())
+        .collect();
     snapshot.notice = Some(
         "The transfer engine is not implemented yet. Run with --fixture to preview the UI."
             .to_string(),

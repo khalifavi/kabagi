@@ -12,8 +12,15 @@ use kabagi::ui::{RootView, Route};
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let fixture = args.iter().any(|arg| arg == "--fixture");
+    let initial_share = args
+        .iter()
+        .position(|arg| arg == "--share")
+        .and_then(|index| args.get(index + 1))
+        .map(std::path::PathBuf::from);
     let start_route = if args.iter().any(|arg| arg == "--peers") {
         Route::Peers
+    } else if args.iter().any(|arg| arg == "--library") {
+        Route::Library
     } else {
         Route::Transfers
     };
@@ -46,7 +53,7 @@ fn main() {
         options.window_decorations = Some(WindowDecorations::Server);
 
         gpui_kit::open_window(options, cx, move |_, cx| {
-            cx.new(|cx| RootView::new(cx, fixture, start_route))
+            cx.new(|cx| RootView::new(cx, fixture, start_route, initial_share))
         })
         .expect("failed to open the Kabagi window");
     });

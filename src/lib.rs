@@ -20,7 +20,8 @@ pub use discovery::{DiscoveredPeer, DiscoveryService, PeerInfo};
 pub use download::{DownloadManager, PieceInfo, PieceStatus};
 pub use engine::{
     Direction, DiscoveryState, Engine, EngineCommand, EngineMode, EngineSnapshot, PeerProgress,
-    PeerSnapshot, PieceState, TransferSnapshot, TransferStatus, TransferTotals,
+    PeerSnapshot, PieceState, ShareSnapshot, ShareStatus, TransferSnapshot, TransferStatus,
+    TransferTotals,
 };
 pub use peers::{PeerConnection, PeerManager, PeerMessage};
 pub use piece_geometry::PieceGrid;
