@@ -3404,7 +3404,6 @@ dependencies = [
  "bytes",
  "clap",
  "gpui-kit",
- "hex",
  "mdns-sd",
  "pnet",
  "serde",
