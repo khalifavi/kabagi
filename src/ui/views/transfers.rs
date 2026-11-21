@@ -100,6 +100,7 @@ impl RootView {
             .min_w_0()
             .min_h_0()
             .gap_2()
+            .justify_start()
             .overflow_y_scroll()
             .when(transfers.is_empty(), |this| {
                 this.child(self.empty_transfers(cx))
@@ -115,6 +116,7 @@ impl RootView {
             h_flex()
                 .flex_1()
                 .min_h_0()
+                .items_stretch()
                 .gap_3()
                 .child(list)
                 .child(self.render_inspector(selected.as_ref(), map_width, true, cx))
@@ -210,10 +212,10 @@ impl RootView {
     fn empty_transfers(&self, cx: &mut Context<Self>) -> AnyElement {
         let muted = cx.theme().muted_foreground;
         v_flex()
-            .flex_1()
-            .min_h(px(180.))
+            .w_full()
+            .min_h(px(140.))
             .items_center()
-            .justify_center()
+            .justify_start()
             .gap_2()
             .p_8()
             .rounded(cx.theme().radius)
