@@ -1,6 +1,5 @@
+use bytes::{BufMut, BytesMut};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use std::io::Cursor;
-use bytes::{BytesMut, BufMut};
 
 /// BitTorrent wire protocol message types
 #[derive(Debug, Clone, PartialEq)]
@@ -127,7 +126,7 @@ impl WireMessage {
             return Ok(Some(WireMessage::KeepAlive));
         }
 
-        if data.len() < 5 + len {
+        if data.len() < 4 + len {
             return Ok(None);
         }
 
@@ -209,6 +208,7 @@ impl WireMessage {
 }
 
 pub struct WireProtocol {
+    #[allow(dead_code)]
     buffer: BytesMut,
 }
 
@@ -252,12 +252,8 @@ impl WireProtocol {
                 let msg_len = if msg == WireMessage::KeepAlive {
                     4
                 } else {
-                    let len = u32::from_be_bytes([
-                        buffer[0],
-                        buffer[1],
-                        buffer[2],
-                        buffer[3],
-                    ]) as usize;
+                    let len =
+                        u32::from_be_bytes([buffer[0], buffer[1], buffer[2], buffer[3]]) as usize;
                     4 + len
                 };
                 let _ = buffer.split_to(msg_len);
@@ -335,6 +331,32 @@ mod tests {
             assert_eq!(decoded_data, data);
         } else {
             panic!("Expected Piece message");
+        }
+    }
+
+    #[test]
+    fn test_encode_decode_bitfield() {
+        let msg = WireMessage::Bitfield(vec![0b1010_0001, 0b0000_0011]);
+        let encoded = msg.encode();
+        let decoded = WireMessage::decode(&encoded).unwrap().unwrap();
+        assert_eq!(msg, decoded);
+    }
+
+    #[test]
+    fn test_decode_incomplete_returns_none() {
+        let msg = WireMessage::Request {
+            piece_index: 1,
+            offset: 0,
+            length: 16384,
+        };
+        let encoded = msg.encode();
+        for truncated in 0..encoded.len() {
+            assert_eq!(
+                WireMessage::decode(&encoded[..truncated]).unwrap(),
+                None,
+                "truncated message of length {} should need more data",
+                truncated
+            );
         }
     }
 }

@@ -1,5 +1,5 @@
 use clap::{Parser, Subcommand};
-use kabagi::{DiscoveryService, TorrentClient, TorrentStats, PeerManager, Verifier, DashboardState};
+use kabagi::{DiscoveryService, TorrentClient, TorrentStats, PeerManager, DashboardState};
 use std::path::PathBuf;
 use std::net::SocketAddr;
 use std::collections::HashMap;

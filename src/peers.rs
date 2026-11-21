@@ -1,17 +1,14 @@
 use serde::{Deserialize, Serialize};
-use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::collections::HashMap;
+use std::net::{SocketAddr, TcpListener};
 use std::sync::Arc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::RwLock;
-use std::collections::HashMap;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum PeerMessage {
     /// Handshake: peer_id, info_hash
-    Handshake {
-        peer_id: String,
-        info_hash: String,
-    },
+    Handshake { peer_id: String, info_hash: String },
     /// Bitfield: pieces the peer has
     Bitfield(Vec<u8>),
     /// Have: peer has this piece
@@ -88,9 +85,9 @@ impl PeerManager {
         let peer_id = self.local_peer_id.clone();
 
         tokio::spawn(async move {
-            let listener = tokio::net::TcpListener::from_std(listener)
-                .expect("Failed to convert TcpListener");
-            
+            let listener =
+                tokio::net::TcpListener::from_std(listener).expect("Failed to convert TcpListener");
+
             loop {
                 match listener.accept().await {
                     Ok((socket, addr)) => {
@@ -99,13 +96,9 @@ impl PeerManager {
                         let peer_id_clone = peer_id.clone();
 
                         tokio::spawn(async move {
-                            if let Err(e) = Self::handle_peer(
-                                socket,
-                                addr,
-                                connections_clone,
-                                peer_id_clone,
-                            )
-                            .await
+                            if let Err(e) =
+                                Self::handle_peer(socket, addr, connections_clone, peer_id_clone)
+                                    .await
                             {
                                 tracing::error!("Error handling peer {}: {}", addr, e);
                             }
@@ -157,10 +150,7 @@ impl PeerManager {
         }
 
         // Send response
-        let response = format!(
-            "KABAGI/1.0\nPeer-ID: {}\nHost: {}\n\n",
-            local_peer_id, addr
-        );
+        let response = format!("KABAGI/1.0\nPeer-ID: {}\nHost: {}\n\n", local_peer_id, addr);
         socket.write_all(response.as_bytes()).await?;
 
         // Keep connection alive
@@ -242,7 +232,7 @@ impl PeerManager {
 
     pub async fn broadcast_message(
         &self,
-        message: &str,
+        _message: &str,
     ) -> Result<usize, Box<dyn std::error::Error>> {
         let conns = self.connections.read().await;
         let count = conns.len();

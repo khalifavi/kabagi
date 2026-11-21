@@ -1,6 +1,6 @@
 use crate::torrent::TorrentMetadata;
-use std::path::Path;
 use std::fs;
+use std::path::Path;
 
 pub struct TorrentStats {
     pub total_size: u64,
@@ -47,7 +47,7 @@ pub fn verify_torrent_files(
 ) -> Result<bool, Box<dyn std::error::Error>> {
     for file_info in &torrent.files {
         let file_path = base_path.join(&file_info.path);
-        
+
         if !file_path.exists() {
             tracing::warn!("File missing: {:?}", file_path);
             return Ok(false);

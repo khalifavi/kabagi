@@ -1,14 +1,13 @@
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::RwLock;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum UploadStatus {
-    Idle,       // Not uploaded yet
-    Uploading,  // Currently being uploaded
-    Completed,  // Successfully uploaded
-    Failed,     // Upload failed
+    Idle,      // Not uploaded yet
+    Uploading, // Currently being uploaded
+    Completed, // Successfully uploaded
+    Failed,    // Upload failed
 }
 
 #[derive(Debug, Clone)]

@@ -1,7 +1,7 @@
-use sha1::{Digest, Sha1};
-use std::path::Path;
-use std::fs;
 use crate::torrent::TorrentMetadata;
+use sha1::{Digest, Sha1};
+use std::fs;
+use std::path::Path;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum VerificationStatus {
@@ -107,10 +107,7 @@ impl Verifier {
         Ok(valid)
     }
 
-    pub async fn verify_file(
-        &self,
-        file_path: &Path,
-    ) -> Result<bool, Box<dyn std::error::Error>> {
+    pub async fn verify_file(&self, file_path: &Path) -> Result<bool, Box<dyn std::error::Error>> {
         if !file_path.exists() {
             return Err(format!("File not found: {:?}", file_path).into());
         }
@@ -221,12 +218,12 @@ mod tests {
         let mut piece = PieceVerification::new(0, expected.clone());
 
         assert_eq!(piece.status, VerificationStatus::Pending);
-        
+
         let data = vec![1, 2, 3, 4, 5];
         let mut hasher = Sha1::new();
         hasher.update(&data);
         let hash = hasher.finalize().to_vec();
-        
+
         piece.actual_hash = Some(hash);
         assert!(piece.is_valid() || !piece.is_valid());
     }

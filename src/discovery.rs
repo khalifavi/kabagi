@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
-use std::net::IpAddr;
 use std::collections::HashMap;
+use std::net::IpAddr;
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct DiscoveryService {
@@ -95,7 +95,7 @@ impl DiscoveryService {
 
         // Create daemon
         let daemon = mdns_sd::ServiceDaemon::new()?;
-        
+
         // Browse for services
         let receiver = daemon.browse(&self.service_type)?;
 
@@ -107,44 +107,40 @@ impl DiscoveryService {
 
         while start.elapsed() < timeout {
             match receiver.try_recv() {
-                Ok(event) => {
-                    match event {
-                        mdns_sd::ServiceEvent::ServiceFound(name, _) => {
-                            tracing::debug!("Service found: {}", name);
-                        }
-                        mdns_sd::ServiceEvent::ServiceResolved(info) => {
-                            if let Some(addr) = info.get_addresses().iter().next() {
-                                let peer = DiscoveredPeer {
-                                    name: format!("{}._{}local",
-                                        info.get_fullname()
-                                            .split('.')
-                                            .next()
-                                            .unwrap_or("unknown"),
-                                        ""
-                                    ),
-                                    address: IpAddr::V4(*addr),
-                                    port: info.get_port(),
-                                    properties: HashMap::new(),
-                                };
+                Ok(event) => match event {
+                    mdns_sd::ServiceEvent::ServiceFound(name, _) => {
+                        tracing::debug!("Service found: {}", name);
+                    }
+                    mdns_sd::ServiceEvent::ServiceResolved(info) => {
+                        if let Some(addr) = info.get_addresses().iter().next() {
+                            let peer = DiscoveredPeer {
+                                name: format!(
+                                    "{}._{}local",
+                                    info.get_fullname().split('.').next().unwrap_or("unknown"),
+                                    ""
+                                ),
+                                address: IpAddr::V4(*addr),
+                                port: info.get_port(),
+                                properties: HashMap::new(),
+                            };
 
-                                if !peers.iter().any(|p: &DiscoveredPeer| p.name == peer.name) {
-                                    tracing::info!(
-                                        "Discovered peer: {} at {}:{}",
-                                        peer.name,
-                                        peer.address,
-                                        peer.port
-                                    );
-                                    peers.push(peer);
-                                }
+                            if !peers.iter().any(|p: &DiscoveredPeer| p.name == peer.name) {
+                                tracing::info!(
+                                    "Discovered peer: {} at {}:{}",
+                                    peer.name,
+                                    peer.address,
+                                    peer.port
+                                );
+                                peers.push(peer);
                             }
                         }
-                        mdns_sd::ServiceEvent::ServiceRemoved(_, name) => {
-                            peers.retain(|p| p.name != name);
-                            tracing::info!("Peer removed: {}", name);
-                        }
-                        _ => {}
                     }
-                }
+                    mdns_sd::ServiceEvent::ServiceRemoved(_, name) => {
+                        peers.retain(|p| p.name != name);
+                        tracing::info!("Peer removed: {}", name);
+                    }
+                    _ => {}
+                },
                 Err(_) => {
                     tokio::time::sleep(std::time::Duration::from_millis(100)).await;
                 }
@@ -155,6 +151,7 @@ impl DiscoveryService {
         Ok(peers)
     }
 
+    #[allow(dead_code)]
     async fn get_local_ip(&self) -> Result<IpAddr, Box<dyn std::error::Error>> {
         // Try to find a non-localhost IP
         for iface in pnet::datalink::interfaces() {

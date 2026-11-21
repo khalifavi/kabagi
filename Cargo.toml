@@ -8,15 +8,20 @@ name = "kabagi"
 path = "src/lib.rs"
 
 [[bin]]
-name = "kabagi-desktop"
-path = "src/bin/desktop.rs"
+name = "kabagi-gui"
+path = "src/bin/gui.rs"
+required-features = ["gui"]
 
 [[bin]]
 name = "kabagi"
 path = "src/bin/cli.rs"
 
+[features]
+default = []
+gui = ["dep:gpui-kit"]
+
 [dependencies]
-iced = { version = "0.12", features = ["debug"] }
+gpui-kit = { version = "=0.10.0", optional = true }
 tokio = { version = "1", features = ["full"] }
 mdns-sd = "0.7"
 pnet = "0.34"

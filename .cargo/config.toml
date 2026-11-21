@@ -1,0 +1,4 @@
+[env]
+# Debian/Ubuntu without libfontconfig-dev: make yeslogic-fontconfig-sys
+# dlopen the runtime library instead of requiring fontconfig.pc at build time.
+RUST_FONTCONFIG_DLOPEN = "1"

@@ -1,24 +1,33 @@
+pub mod dashboard;
 pub mod discovery;
+pub mod download;
+pub mod engine;
+pub mod peers;
+pub mod piece_geometry;
+pub mod protocol;
 pub mod torrent;
 pub mod torrent_utils;
-pub mod peers;
-pub mod download;
-pub mod upload;
 pub mod transfer;
-pub mod wire;
-pub mod protocol;
+pub mod upload;
 pub mod verify;
-pub mod dashboard;
+pub mod wire;
+
+#[cfg(feature = "gui")]
 pub mod ui;
 
-pub use discovery::{DiscoveryService, DiscoveredPeer, PeerInfo};
-pub use torrent::{TorrentClient, TorrentMetadata, FileInfo};
-pub use torrent_utils::{TorrentStats, verify_torrent_files};
-pub use peers::{PeerManager, PeerMessage, PeerConnection};
-pub use download::{DownloadManager, PieceStatus, PieceInfo};
-pub use upload::{UploadManager, UploadStatus};
-pub use transfer::{TransferManager, TransferSession, PieceRequest, PieceData};
-pub use wire::{WireMessage, WireProtocol};
+pub use dashboard::{DashboardState, ProgressDisplay};
+pub use discovery::{DiscoveredPeer, DiscoveryService, PeerInfo};
+pub use download::{DownloadManager, PieceInfo, PieceStatus};
+pub use engine::{
+    Direction, DiscoveryState, Engine, EngineCommand, EngineMode, EngineSnapshot, PeerProgress,
+    PieceState, TransferSnapshot, TransferStatus, TransferTotals,
+};
+pub use peers::{PeerConnection, PeerManager, PeerMessage};
+pub use piece_geometry::PieceGrid;
 pub use protocol::{DataTransfer, PeerDownloadSession, PieceDownloader};
-pub use verify::{Verifier, VerificationStatus, PieceVerification};
-pub use dashboard::{ProgressDisplay, DashboardState, KabagiApp};
+pub use torrent::{FileInfo, TorrentClient, TorrentMetadata};
+pub use torrent_utils::{TorrentStats, verify_torrent_files};
+pub use transfer::{PieceData, PieceRequest, TransferManager, TransferSession};
+pub use upload::{UploadManager, UploadStatus};
+pub use verify::{PieceVerification, VerificationStatus, Verifier};
+pub use wire::{WireMessage, WireProtocol};

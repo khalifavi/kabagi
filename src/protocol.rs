@@ -1,11 +1,11 @@
-use crate::wire::WireMessage;
 use crate::download::DownloadManager;
 use crate::upload::UploadManager;
-use std::sync::Arc;
-use tokio::sync::RwLock;
-use tokio::net::TcpStream;
-use tokio::io::AsyncWriteExt;
+use crate::wire::WireMessage;
 use bytes::BytesMut;
+use std::sync::Arc;
+use tokio::io::AsyncWriteExt;
+use tokio::net::TcpStream;
+use tokio::sync::RwLock;
 
 pub struct PieceDownloader {
     pub piece_index: usize,
@@ -120,10 +120,7 @@ impl PeerDownloadSession {
         Ok(())
     }
 
-    pub async fn handle_have(
-        &self,
-        piece_index: u32,
-    ) -> Result<(), Box<dyn std::error::Error>> {
+    pub async fn handle_have(&self, piece_index: u32) -> Result<(), Box<dyn std::error::Error>> {
         tracing::debug!("Peer {} has piece {}", self.peer_id, piece_index);
         Ok(())
     }
@@ -180,10 +177,7 @@ pub struct DataTransfer {
 }
 
 impl DataTransfer {
-    pub fn new(
-        download_manager: Arc<DownloadManager>,
-        upload_manager: Arc<UploadManager>,
-    ) -> Self {
+    pub fn new(download_manager: Arc<DownloadManager>, upload_manager: Arc<UploadManager>) -> Self {
         Self {
             download_manager,
             upload_manager,
@@ -202,10 +196,7 @@ impl DataTransfer {
         Ok(())
     }
 
-    pub async fn get_peer_session(
-        &self,
-        peer_id: &str,
-    ) -> Option<PeerDownloadSession> {
+    pub async fn get_peer_session(&self, peer_id: &str) -> Option<PeerDownloadSession> {
         let sessions = self.peer_sessions.read().await;
         sessions.get(peer_id).map(|s| PeerDownloadSession {
             peer_id: s.peer_id.clone(),
@@ -261,9 +252,7 @@ impl DataTransfer {
         sessions.len()
     }
 
-    pub async fn get_transfer_stats(
-        &self,
-    ) -> (u64, u64, usize) {
+    pub async fn get_transfer_stats(&self) -> (u64, u64, usize) {
         let progress = self.download_manager.get_progress().await;
         let uploaded = self.upload_manager.get_total_uploaded().await;
         let active_peers = self.get_active_peer_count().await;

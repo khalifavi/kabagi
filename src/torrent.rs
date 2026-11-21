@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
-use sha1::{Sha1, Digest};
-use std::path::{Path, PathBuf};
+use sha1::{Digest, Sha1};
 use std::fs;
+use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,7 +51,10 @@ impl TorrentMetadata {
 
 impl TorrentClient {
     pub fn new(listen_port: u16) -> Self {
-        let peer_id = format!("KABAGI-{}", uuid::Uuid::new_v4().to_string()[..12].to_uppercase());
+        let peer_id = format!(
+            "KABAGI-{}",
+            uuid::Uuid::new_v4().to_string()[..12].to_uppercase()
+        );
         Self {
             peer_id,
             listen_port,
@@ -108,9 +111,9 @@ impl TorrentClient {
         destination: &Path,
     ) -> Result<(), Box<dyn std::error::Error>> {
         tracing::info!("Starting download to: {:?}", destination);
-        
+
         fs::create_dir_all(destination)?;
-        
+
         for file_info in &torrent.files {
             let file_path = destination.join(&file_info.path);
             if let Some(parent) = file_path.parent() {
@@ -196,4 +199,3 @@ impl TorrentClient {
         Ok((files, total_size))
     }
 }
-

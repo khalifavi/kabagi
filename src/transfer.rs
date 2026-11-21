@@ -1,7 +1,7 @@
 use crate::peers::PeerConnection;
+use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
-use std::collections::HashMap;
 
 #[derive(Debug, Clone)]
 pub struct PieceRequest {
@@ -34,7 +34,10 @@ impl TransferSession {
         }
     }
 
-    pub async fn add_request(&self, request: PieceRequest) -> Result<(), Box<dyn std::error::Error>> {
+    pub async fn add_request(
+        &self,
+        request: PieceRequest,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         let piece_idx = request.piece_index;
         let mut requests = self.requests.write().await;
         requests.push(request);
