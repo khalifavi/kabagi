@@ -5,6 +5,7 @@
 //! explicitly.
 
 use std::collections::{HashMap, HashSet};
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -14,8 +15,8 @@ use std::time::{Duration, Instant};
 use tokio::sync::watch;
 
 use super::{
-    DiscoveryState, Engine, EngineCommand, EngineMode, EngineSnapshot, PeerSnapshot, PieceState,
-    ShareSnapshot, ShareStatus,
+    AppSettings, DiscoveryState, Engine, EngineCommand, EngineMode, EngineSnapshot, PeerSnapshot,
+    PieceState, ShareSnapshot, ShareStatus,
 };
 use crate::discovery::{DiscoverySession, SERVICE_TYPE, local_ipv4};
 use crate::torrent::{TorrentClient, TorrentMetadata};
@@ -38,6 +39,8 @@ struct LiveState {
     last_scan: Option<Instant>,
     shares: Vec<LiveShare>,
     next_share_id: u64,
+    settings: AppSettings,
+    settings_revision: u64,
 }
 
 pub struct LiveEngine {
@@ -68,7 +71,13 @@ impl LiveEngine {
             })
             .collect();
         let host = if host.is_empty() { "kabagi" } else { &host };
-        let instance = format!("{host}-{suffix}");
+        let default_instance = format!("{host}-{suffix}");
+
+        let mut settings = load_settings().unwrap_or_default();
+        if settings.instance_name.is_empty() {
+            settings.instance_name = default_instance.clone();
+        }
+        settings = settings.normalized();
 
         let state = Arc::new(Mutex::new(LiveState {
             discovering: false,
@@ -77,6 +86,8 @@ impl LiveEngine {
             last_scan: None,
             shares: Vec::new(),
             next_share_id: 1,
+            settings,
+            settings_revision: 0,
         }));
 
         let initial = {
@@ -95,26 +106,63 @@ impl LiveEngine {
             .spawn(move || {
                 let mut session: Option<DiscoverySession> = None;
                 let mut last_attempt: Option<Instant> = None;
+                let mut session_revision: Option<u64> = None;
+                let fallback_instance = default_instance;
 
                 loop {
                     if thread_stop.load(Ordering::Relaxed) {
                         break;
                     }
 
-                    let should_retry = session.is_none()
-                        && last_attempt
-                            .map(|attempt| attempt.elapsed() >= DISCOVERY_RETRY)
-                            .unwrap_or(true);
-                    if should_retry {
+                    let (enabled, port, instance_name, revision) = {
+                        let state = thread_state.lock().expect("live state poisoned");
+                        (
+                            state.settings.discovery_enabled,
+                            state.settings.listen_port,
+                            if state.settings.instance_name.is_empty() {
+                                fallback_instance.clone()
+                            } else {
+                                state.settings.instance_name.clone()
+                            },
+                            state.settings_revision,
+                        )
+                    };
+
+                    if !enabled {
+                        if session.is_some() || session_revision.is_some() {
+                            session = None;
+                            session_revision = None;
+                            let mut state = thread_state.lock().expect("live state poisoned");
+                            state.discovering = false;
+                            state.discovery_error = None;
+                            state.peers.clear();
+                            drop(state);
+                            publish(&thread_sender, &thread_state, &thread_peer_id);
+                        }
+                        thread::sleep(Duration::from_millis(250));
+                        continue;
+                    }
+
+                    let revision_changed = session_revision != Some(revision);
+                    let retry_due = last_attempt
+                        .map(|attempt| attempt.elapsed() >= DISCOVERY_RETRY)
+                        .unwrap_or(true);
+                    if revision_changed || (session.is_none() && retry_due) {
                         last_attempt = Some(Instant::now());
+                        session = None;
                         let mut properties = HashMap::new();
                         properties.insert("peer_id".to_string(), thread_peer_id.clone());
                         properties.insert("version".to_string(), "0.1".to_string());
                         properties.insert("service".to_string(), "kabagi".to_string());
-                        match DiscoverySession::start(&instance, 6881, properties) {
+                        match DiscoverySession::start(&instance_name, port, properties) {
                             Ok(started) => {
-                                tracing::info!("mDNS discovery started for {}", instance);
+                                tracing::info!(
+                                    "mDNS discovery started for {} on port {}",
+                                    instance_name,
+                                    port
+                                );
                                 session = Some(started);
+                                session_revision = Some(revision);
                                 let mut state = thread_state.lock().expect("live state poisoned");
                                 state.discovering = true;
                                 state.discovery_error = None;
@@ -124,6 +172,7 @@ impl LiveEngine {
                             }
                             Err(error) => {
                                 tracing::warn!("mDNS discovery failed: {error}");
+                                session_revision = Some(revision);
                                 let mut state = thread_state.lock().expect("live state poisoned");
                                 state.discovering = false;
                                 state.discovery_error = Some(error.to_string());
@@ -206,6 +255,15 @@ impl Engine for LiveEngine {
             EngineCommand::RefreshDiscovery => {
                 // Browsing is continuous; the next poll refreshes `last_scan`.
                 tracing::info!("discovery refresh requested");
+            }
+            EngineCommand::UpdateSettings(settings) => {
+                let settings = settings.normalized();
+                let mut state = self.state.lock().expect("live state poisoned");
+                state.settings = settings.clone();
+                state.settings_revision += 1;
+                drop(state);
+                save_settings(&settings);
+                publish(&self.sender, &self.state, &self.peer_id);
             }
             other => {
                 tracing::info!(
@@ -363,6 +421,39 @@ impl LiveEngine {
     }
 }
 
+fn config_path() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_CONFIG_HOME")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".config")))?;
+    Some(base.join("kabagi").join("settings.json"))
+}
+
+fn load_settings() -> Option<AppSettings> {
+    let path = config_path()?;
+    let contents = fs::read_to_string(path).ok()?;
+    serde_json::from_str(&contents).ok()
+}
+
+fn save_settings(settings: &AppSettings) {
+    let Some(path) = config_path() else {
+        return;
+    };
+    if let Some(parent) = path.parent()
+        && let Err(error) = fs::create_dir_all(parent)
+    {
+        tracing::warn!("cannot create config directory: {error}");
+        return;
+    }
+    match serde_json::to_string_pretty(settings) {
+        Ok(json) => {
+            if let Err(error) = fs::write(&path, json) {
+                tracing::warn!("cannot save settings to {path:?}: {error}");
+            }
+        }
+        Err(error) => tracing::warn!("cannot serialize settings: {error}"),
+    }
+}
+
 fn create_metadata(path: &Path) -> Result<TorrentMetadata, String> {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -400,6 +491,7 @@ fn build_snapshot(state: &LiveState, peer_id: &str) -> EngineSnapshot {
         error: state.discovery_error.clone(),
     };
     snapshot.peers = state.peers.clone();
+    snapshot.settings = state.settings.clone();
     snapshot.shares = state
         .shares
         .iter()

@@ -21,6 +21,8 @@ fn main() {
         Route::Peers
     } else if args.iter().any(|arg| arg == "--library") {
         Route::Library
+    } else if args.iter().any(|arg| arg == "--settings") {
+        Route::Settings
     } else {
         Route::Transfers
     };

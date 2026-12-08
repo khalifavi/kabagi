@@ -5,9 +5,9 @@
 //! exists. The UI labels the mode clearly.
 
 use super::{
-    Direction, DiscoveryState, Engine, EngineCommand, EngineMode, EngineSnapshot, PeerProgress,
-    PeerSnapshot, PieceState, ShareSnapshot, ShareStatus, TransferId, TransferSnapshot,
-    TransferStatus, totals_for,
+    AppSettings, Direction, DiscoveryState, Engine, EngineCommand, EngineMode, EngineSnapshot,
+    PeerProgress, PeerSnapshot, PieceState, ShareSnapshot, ShareStatus, TransferId,
+    TransferSnapshot, TransferStatus, totals_for,
 };
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -29,6 +29,7 @@ struct FixtureState {
     entries: Vec<FixtureEntry>,
     shares: Vec<ShareSnapshot>,
     next_share_id: u64,
+    settings: AppSettings,
     discovery: DiscoveryState,
     tick: u64,
 }
@@ -94,6 +95,10 @@ impl FixtureState {
             entries,
             shares: fixture_shares(),
             next_share_id: 4,
+            settings: AppSettings {
+                instance_name: "alif-laptop".to_string(),
+                ..AppSettings::default()
+            },
             discovery: DiscoveryState {
                 discovering: true,
                 peer_id: "KABAGI-7F3A".to_string(),
@@ -120,6 +125,7 @@ impl FixtureState {
             transfers,
             totals: totals_for(&[]),
             shares: self.shares.clone(),
+            settings: self.settings.clone(),
             notice: Some("Fixture data — not a live transfer.".to_string()),
         };
         snapshot.recompute_totals();
@@ -251,6 +257,11 @@ impl FixtureState {
                     share.notice = Some("All pieces verified (fixture).".to_string());
                     share.error = None;
                 }
+            }
+            EngineCommand::UpdateSettings(settings) => {
+                self.settings = settings.normalized();
+                self.discovery.discovering = self.settings.discovery_enabled;
+                self.discovery.last_scan = Some(std::time::Instant::now());
             }
         }
     }

@@ -4,6 +4,7 @@
 //! immutable [`EngineSnapshot`] and sends [`EngineCommand`]s back. This keeps
 //! rendering cheap and makes the UI testable with a deterministic fixture.
 
+use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -220,6 +221,37 @@ impl ShareSnapshot {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct AppSettings {
+    pub listen_port: u16,
+    pub discovery_enabled: bool,
+    pub instance_name: String,
+    pub max_download: u64,
+    pub max_upload: u64,
+    pub verify_after_download: bool,
+}
+
+impl Default for AppSettings {
+    fn default() -> Self {
+        Self {
+            listen_port: 6881,
+            discovery_enabled: true,
+            instance_name: String::new(),
+            max_download: 0,
+            max_upload: 0,
+            verify_after_download: true,
+        }
+    }
+}
+
+impl AppSettings {
+    pub fn normalized(mut self) -> Self {
+        self.listen_port = self.listen_port.clamp(1024, 65_535);
+        self.instance_name = self.instance_name.trim().to_string();
+        self
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct EngineSnapshot {
     pub mode: EngineMode,
@@ -228,6 +260,7 @@ pub struct EngineSnapshot {
     pub transfers: Vec<TransferSnapshot>,
     pub totals: TransferTotals,
     pub shares: Vec<ShareSnapshot>,
+    pub settings: AppSettings,
     /// Human-readable limitation shown as a banner. Never used to fake data.
     pub notice: Option<String>,
 }
@@ -249,6 +282,7 @@ impl EngineSnapshot {
             transfers: Vec::new(),
             totals: TransferTotals::default(),
             shares: Vec::new(),
+            settings: AppSettings::default(),
             notice: None,
         }
     }
@@ -289,6 +323,7 @@ pub enum EngineCommand {
     CreateShare(PathBuf),
     RemoveShare(u64),
     VerifyShare(u64),
+    UpdateSettings(AppSettings),
 }
 
 /// Snapshot-based interface consumed by the UI.

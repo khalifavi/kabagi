@@ -366,51 +366,12 @@ impl RootView {
             .child(format!("{} active", self.snapshot.totals.active))
     }
 
-    fn render_placeholder(
-        &self,
-        title: &'static str,
-        body: &'static str,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        let muted = cx.theme().muted_foreground;
-        v_flex()
-            .flex_1()
-            .min_w_0()
-            .p_6()
-            .gap_3()
-            .child(div().text_xl().child(title))
-            .child(
-                div()
-                    .max_w(px(520.))
-                    .text_sm()
-                    .text_color(muted)
-                    .child(body),
-            )
-            .child(
-                div()
-                    .mt_2()
-                    .px_2()
-                    .py_1()
-                    .rounded(cx.theme().radius)
-                    .border_1()
-                    .border_color(cx.theme().border)
-                    .text_xs()
-                    .text_color(muted)
-                    .child("Scheduled after the Transfers + PieceMap slice."),
-            )
-            .into_any_element()
-    }
-
     fn render_content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         match self.route {
             Route::Transfers => self.render_transfers(window, cx),
             Route::Peers => self.render_peers(window, cx),
             Route::Library => self.render_library(window, cx),
-            Route::Settings => self.render_placeholder(
-                "Settings",
-                "Listen port, interface, discovery and bandwidth limits will be configured here. Values will persist in the platform config directory.",
-                cx,
-            ),
+            Route::Settings => self.render_settings(cx),
         }
     }
 }
